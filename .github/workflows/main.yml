@@ -2,53 +2,37 @@ name: Automated Commit
 
 on:
   schedule:
-    - cron: '0 */12 * * *'
+    - cron: '0 */12 * * *'  
   workflow_dispatch:
-
-permissions:
-  contents: write
-
-concurrency:
-  group: automated-commit-main
-  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+    - name: Checkout repository
+      uses: actions/checkout@v3
 
-      - name: Set up Git
-        run: |
-          git config --global user.email "178524842+SamAlpha1@users.noreply.github.com"
-          git config --global user.name "SamAlpha1"
+    - name: Set up Git
+      run: |
+        git config --global user.email "jelvehsaz@gmail.com"
+        git config --global user.name "S@m88705626"
 
-      - name: Select Random Sticker
-        id: random_sticker
-        shell: bash
-        run: |
-          set -euo pipefail
-          LINES=$(grep -cve '^[[:space:]]*$' stickers.txt)
-          test "$LINES" -gt 0
-          RAND=$(( ( RANDOM % LINES ) + 1 ))
-          STICKER=$(grep -ve '^[[:space:]]*$' stickers.txt | sed -n "${RAND}p")
-          echo "STICKER=$STICKER" >> "$GITHUB_ENV"
+    - name: Select Random Sticker
+      id: random_sticker
+      run: |
+        LINES=$(wc -l < stickers.txt)
+        RAND=$(( ( RANDOM % LINES ) + 1 ))
+        STICKER=$(sed -n "${RAND}p" stickers.txt)
+        echo "STICKER=$STICKER" >> $GITHUB_ENV
 
-      - name: Pull latest changes
-        run: |
-          git pull origin main --rebase
+    - name: Pull latest changes
+      run: |
+        git pull origin main --rebase
 
-      - name: Make a commit
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          echo "Commit made at $(date) with sticker: ${{ env.STICKER }}" >> commit-log.txt
-          git add commit-log.txt
-          git commit -m "For You: ${{ env.STICKER }}"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+    - name: Make a commit
+      run: |
+        echo "Commit made at $(date) with sticker: ${{ env.STICKER }}" >> commit-log.txt
+        git add commit-log.txt
+        git commit -m "For You: ${{ env.STICKER }}"
+        git push https://x-access-token:${{ secrets.GH_TOKEN }}@github.com/${{ github.repository }}.git HEAD:main
