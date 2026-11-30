@@ -2,7 +2,7 @@ name: Automated Commit
 
 on:
   schedule:
-    - cron: "0 */12 * * *"
+    - cron: '0 */12 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,31 +23,32 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Set up Git identity
+      - name: Set up Git
         run: |
-          git config user.name "SamAlpha1"
-          git config user.email "178524842+SamAlpha1@users.noreply.github.com"
+          git config --global user.email "178524842+SamAlpha1@users.noreply.github.com"
+          git config --global user.name "SamAlpha1"
 
-      - name: Select random sticker
+      - name: Select Random Sticker
         id: random_sticker
         shell: bash
         run: |
           set -euo pipefail
-          test -s stickers.txt
-          mapfile -t stickers < <(grep -v '^[[:space:]]*$' stickers.txt)
-          test "${#stickers[@]}" -gt 0
-          index=$((RANDOM % ${#stickers[@]}))
-          echo "sticker=${stickers[$index]}" >> "$GITHUB_OUTPUT"
+          LINES=$(grep -cve '^[[:space:]]*$' stickers.txt)
+          test "$LINES" -gt 0
+          RAND=$(( ( RANDOM % LINES ) + 1 ))
+          STICKER=$(grep -ve '^[[:space:]]*$' stickers.txt | sed -n "${RAND}p")
+          echo "STICKER=$STICKER" >> "$GITHUB_ENV"
 
-      - name: Append activity log
-        env:
-          STICKER: ${{ steps.random_sticker.outputs.sticker }}
+      - name: Pull latest changes
         run: |
-          printf 'Commit made at %s with sticker: %s\n' "$(date -u)" "$STICKER" >> commit-log.txt
+          git pull origin main --rebase
 
-      - name: Commit and push
+      - name: Make a commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          echo "Commit made at $(date) with sticker: ${{ env.STICKER }}" >> commit-log.txt
           git add commit-log.txt
-          git commit -m "Automated archive update"
-          git push origin HEAD:main
+          git commit -m "For You: ${{ env.STICKER }}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
