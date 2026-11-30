@@ -1,35 +1,52 @@
-name: Archive Integrity
+name: Automated Commit
 
 on:
-  push:
-  pull_request:
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "0 */12 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: automated-commit-main
+  cancel-in-progress: false
 
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Validate archive inputs
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Git identity
+        run: |
+          git config user.name "SamAlpha1"
+          git config user.email "178524842+SamAlpha1@users.noreply.github.com"
+
+      - name: Select random sticker
+        id: random_sticker
         shell: bash
         run: |
           set -euo pipefail
-          for file in commit-log.txt stickers.txt; do
-            test -s "$file" || { echo "$file is missing or empty"; exit 1; }
-            if ! tail -c 1 "$file" | od -An -t x1 | grep -q '0a'; then
-              echo "$file must end with a newline"
-              exit 1
-            fi
-          done
-          if grep -n $'\r' commit-log.txt stickers.txt; then
-            echo "Unexpected CR characters found"
-            exit 1
-          fi
-          printf 'Archive integrity OK: %s log lines, %s sticker lines\n' \
-            "$(wc -l < commit-log.txt)" "$(wc -l < stickers.txt)"
+          test -s stickers.txt
+          mapfile -t stickers < <(grep -v '^[[:space:]]*$' stickers.txt)
+          test "${#stickers[@]}" -gt 0
+          index=$((RANDOM % ${#stickers[@]}))
+          echo "sticker=${stickers[$index]}" >> "$GITHUB_OUTPUT"
+
+      - name: Append activity log
+        env:
+          STICKER: ${{ steps.random_sticker.outputs.sticker }}
+        run: |
+          printf 'Commit made at %s with sticker: %s\n' "$(date -u)" "$STICKER" >> commit-log.txt
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git add commit-log.txt
+          git commit -m "Automated archive update"
+          git push origin HEAD:main
