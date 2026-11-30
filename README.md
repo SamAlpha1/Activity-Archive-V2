@@ -1,25 +1,30 @@
 # Activity Archive V2
 
-A read-only archive of legacy activity-log text and sticker messages.
+Automated activity-log archive based on the workflow structure in [xONEIROS/Automated-Commit](https://github.com/xONEIROS/Automated-Commit).
 
 ## Repository contents
 
-- `commit-log.txt` — preserved historical activity-log entries
-- `stickers.txt` — the message collection referenced by those entries
-- `.github/workflows/main.yml` — read-only integrity validation
+- `commit-log.txt` — append-only activity log written by the workflow
+- `stickers.txt` — message collection used for each log entry
+- `.github/workflows/main.yml` — scheduled and manually triggered workflow
 
-The archived text is retained as historical content; it is not a verified source of Git commit metadata or proof of current development activity.
+## Automation
 
-## Automated validation
+The GitHub Actions workflow:
+- runs every 12 hours (`0 */12 * * *`)
+- supports manual execution through `workflow_dispatch`
+- selects one non-empty line randomly from `stickers.txt`
+- appends a timestamped entry to `commit-log.txt`
+- commits and pushes the update to `main`
 
-GitHub Actions validates both archive files on pushes and pull requests, weekly, and on manual dispatch. The workflow checks that each file is present, non-empty, newline-terminated, and free of carriage-return characters.
+The workflow uses the repository-provided `GITHUB_TOKEN` with `contents: write`; no personal access token or `GH_TOKEN` secret is required.
 
-The workflow does not create commits, modify archive contents, or manufacture contribution activity.
+For GitHub to associate commits with the profile, the configured commit email must be a verified address for the account. This workflow currently uses the account's GitHub noreply address:
+`178524842+SamAlpha1@users.noreply.github.com`.
+
+## Manual test
+
+Open **Actions → Automated Commit → Run workflow**, select `main`, and run it. A successful run should create one new commit on `main` and append exactly one new line to `commit-log.txt`.
 
 ---
-
-## More from SamAlpha1
-
-For current engineering work, see the [SamAlpha1 profile and project portfolio](https://github.com/SamAlpha1) and [GitHub Trust Auditor](https://samalpha1.github.io/GitHubTrustAuditor/).
-
-Maintained by [SamAlpha1](https://github.com/SamAlpha1) · [@samalpha_ on X](https://x.com/samalpha_)
+Maintained by [SamAlpha1](https://github.com/SamAlpha1).
